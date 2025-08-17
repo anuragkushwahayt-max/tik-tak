@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Neon Tic Tac Toe</title>
+<style>
+  :root{
+    --bg1:#0b0820; --bg2:#1a1051; --bg3:#2a0c4a;
+    --grid:#394067;
+    --neon-blue:#5ad1ff;
+    --neon-cyan:#53f0ff;
+    --neon-pink:#ff3ea5;
+    --neon-purple:#b066ff;
+    --x:#ffdd9e;
+    --o:#9ee4ff;
+    --win:#8deaff;
+    --shadow-strong: 0 0 16px rgba(90,209,255,.8), 0 0 42px rgba(90,209,255,.35);
+    --shadow-soft: 0 0 10px rgba(176,102,255,.65), 0 0 28px rgba(176,102,255,.25);
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+    color:#e8ecff;
+    background:
+      radial-gradient(1200px 800px at 20% 30%, rgba(83,240,255,.08), transparent 60%),
+      radial-gradient(900px 700px at 80% 20%, rgba(176,102,255,.12), transparent 60%),
+      radial-gradient(1000px 800px at 40% 80%, rgba(255,62,165,.07), transparent 60%),
+      linear-gradient(160deg, var(--bg1), var(--bg2) 40%, var(--bg3));
+    min-height:100%;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+
+  .app{
+    width:min(92vw, 520px);
+    aspect-ratio: 9/16;
+    max-height: 95vh;
+    border-radius:28px;
+    position:relative;
+    padding:16px 16px 22px;
+    background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01));
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 20px 60px rgba(0,0,0,.6);
+    backdrop-filter: blur(6px);
+  }
+
+  /* Header */
+  .top{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:4px 6px 10px;
+  }
+  .spacer{width:28px;height:28px;opacity:.6;border:1.6px solid rgba(255,255,255,.08);border-radius:10px}
+  .title{
+    text-align:center; width:100%;
+  }
+  .vs{
+    display:inline-grid; grid-auto-flow:column; gap:16px; align-items:center;
+    padding:4px 10px; border-radius:20px;
+    background: radial-gradient(30px 18px at 20% 50%, rgba(90,209,255,.25), transparent 60%),
+                radial-gradient(30px 18px at 80% 50%, rgba(255,221,158,.25), transparent 60%);
+    box-shadow: var(--shadow-soft);
+  }
+  .mark{
+    font-weight:800; letter-spacing:.5px;
+    text-shadow: 0 0 10px currentColor, 0 0 26px currentColor;
+  }
+  .mark.o{ color: var(--o); }
+  .mark.x{ color: var(--x); }
+  .sub{
+    display:block; font-size:11px; opacity:.75; margin-top:-2px;
+  }
+
+  /* Board shell */
+  .board-wrap{
+    position:relative;
+    margin:12px auto 16px;
+    width:min(88vw, 460px);
+    aspect-ratio:1/1;
+    border-radius:22px;
+    padding:10px;
+    background: linear-gradient(145deg, rgba(255,62,165,.16), rgba(83,240,255,.12));
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.06), 0 0 0 2px rgba(255,62,165,.12);
+  }
+
+  /* Grid */
+  .grid{
+    position:relative;
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap:0;
+    height:100%;
+    border-radius:16px;
+    overflow:hidden;
+  }
+  .cell{
+    display:flex; align-items:center; justify-content:center;
+    border:1.5px solid rgba(255,255,255,.06);
+    border-left-color:rgba(255,255,255,.08);
+    border-top-color:rgba(255,255,255,.08);
+    position:relative;
+    cursor:pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .15s ease;
+  }
+  .cell::after{
+    content:"";
+    position:absolute; inset:0;
+    background: radial-gradient(180px 180px at 50% 50%, rgba(90,209,255,.05), transparent 55%);
+    opacity:0; transition:opacity .18s ease;
+  }
+  .cell:hover::after{ opacity:.6; }
+  .cell.disabled{ pointer-events:none; }
+  .cell:nth-child(-n+3){ border-top:none }
+  .cell:nth-child(3n+1){ border-left:none }
+  .cell:nth-child(3n){ border-right:none }
+  .cell:nth-last-child(-n+3){ border-bottom:none }
+
+  .piece{
+    font-size: clamp(40px, 10.5vw, 92px);
+    line-height:1;
+    filter: drop-shadow(0 0 10px currentColor) drop-shadow(0 0 24px currentColor);
+    transform: scale(.9);
+    opacity:.9;
+    user-select:none;
+  }
+  .piece.o{ color: var(--neon-cyan) }
+  .piece.x{ color: var(--x) }
+
+  /* Win line (SVG) */
+  svg.win{
+    position:absolute; inset:10px; pointer-events:none;
+    filter: drop-shadow(0 0 8px var(--win)) drop-shadow(0 0 22px var(--win));
+  }
+  .win-line{
+    stroke: var(--win);
+    stroke-width:10;
+    stroke-linecap:round;
+    stroke-dasharray: 0 1;
+  }
+  .win-line.show{
+    animation: draw .55s ease forwards;
+  }
+  @keyframes draw{
+    from{ stroke-dasharray: 0 1000; }
+    to{ stroke-dasharray: 1000 0; }
+  }
+
+  /* Controls */
+  .controls{
+    display:flex; gap:14px; justify-content:center;
+  }
+  .btn{
+    appearance:none; border:none; background:transparent; color:#dff6ff;
+    padding:12px 16px; border-radius:16px; min-width:46px;
+    font-weight:700; letter-spacing:.3px;
+    box-shadow: inset 0 0 0 2px rgba(90,209,255,.35), 0 0 14px rgba(90,209,255,.25);
+    backdrop-filter: blur(4px);
+    cursor:pointer;
+    transition: transform .06s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .btn:active{ transform: translateY(1px) scale(.98) }
+  .btn.primary{
+    background: radial-gradient(120px 50px at 50% 0%, rgba(90,209,255,.25), transparent 60%),
+                linear-gradient(180deg, rgba(90,209,255,.18), rgba(176,102,255,.18));
+  }
+
+  /* Start overlay */
+  .overlay{
+    position:absolute; inset:0; display:grid; place-items:center;
+    background: radial-gradient(600px 600px at 50% 20%, rgba(90,209,255,.08), transparent 60%),
+                radial-gradient(700px 600px at 50% 75%, rgba(255,62,165,.08), transparent 60%),
+                linear-gradient(180deg, rgba(12,10,30,.9), rgba(12,8,28,.9));
+    z-index:10;
+    border-radius:28px;
+  }
+  .overlay-inner{
+    text-align:center; padding:26px 18px;
+    display:grid; gap:14px; width:85%;
+  }
+  .logo{
+    font-size: clamp(24px, 6vw, 32px);
+    font-weight:900; letter-spacing:.8px;
+    color:#eaf8ff;
+    text-shadow: 0 0 12px var(--neon-blue), 0 0 28px var(--neon-purple);
+  }
+  .hint{font-size:13px; opacity:.8}
+
+  /* Toast */
+  .toast{
+    position:absolute; left:50%; bottom:18px; transform:translateX(-50%);
+    background: rgba(10,20,35,.7);
+    border:1px solid rgba(255,255,255,.12);
+    padding:8px 12px; border-radius:12px; font-size:13px;
+    opacity:0; pointer-events:none; transition:opacity .25s ease;
+  }
+  .toast.show{ opacity:1 }
+
+  /* Small screens tweak */
+  @media (max-height: 660px){
+    .app{ padding:12px 12px 16px }
+    .board-wrap{ margin:8px auto 12px }
+    .btn{ padding:10px 14px }
+  }
+</style>
+</head>
+<body>
+  <main class="app" id="app">
+    <div class="top">
+      <div class="spacer" aria-hidden="true"></div>
+      <div class="title">
+        <div class="vs">
+          <span class="mark o">O</span>
+          <span style="opacity:.85;font-weight:700">vs</span>
+          <span class="mark x">X</span>
+        </div>
+        <small class="sub">PLAYER &nbsp;&nbsp;vs&nbsp;&nbsp; COMPUTER</small>
+      </div>
+      <div class="spacer" aria-hidden="true"></div>
+    </div>
+
+    <section class="board-wrap">
+      <div id="grid" class="grid" role="grid" aria-label="Tic Tac Toe Board">
+        <!-- 9 cells -->
+        <button class="cell" data-i="0" role="gridcell" aria-label="cell 1"></button>
+        <button class="cell" data-i="1" role="gridcell" aria-label="cell 2"></button>
+        <button class="cell" data-i="2" role="gridcell" aria-label="cell 3"></button>
+        <button class="cell" data-i="3" role="gridcell" aria-label="cell 4"></button>
+        <button class="cell" data-i="4" role="gridcell" aria-label="cell 5"></button>
+        <button class="cell" data-i="5" role="gridcell" aria-label="cell 6"></button>
+        <button class="cell" data-i="6" role="gridcell" aria-label="cell 7"></button>
+        <button class="cell" data-i="7" role="gridcell" aria-label="cell 8"></button>
+        <button class="cell" data-i="8" role="gridcell" aria-label="cell 9"></button>
+      </div>
+      <svg class="win" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <line id="winLine" class="win-line" x1="0" y1="0" x2="0" y2="0" />
+      </svg>
+    </section>
+
+    <div class="controls">
+      <button id="restart" class="btn primary" aria-label="Restart">↻ Restart</button>
+      <button id="startOver" class="btn" aria-label="New Round">＋ New Round</button>
+    </div>
+
+    <div id="overlay" class="overlay" aria-modal="true" role="dialog">
+      <div class="overlay-inner">
+        <div class="logo">NEON TIC TAC TOE</div>
+        <div class="hint">प्लेयर <b>O</b> पहले खेलेगा — कंप्यूटर <b>X</b> है।</div>
+        <button id="startBtn" class="btn primary" style="font-size:18px;padding:14px 18px">Start Game</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite">You win!</div>
+  </main>
+
+<script>
+(()=>{
+  const grid = document.getElementById('grid');
+  const cells = [...grid.querySelectorAll('.cell')];
+  const restart = document.getElementById('restart');
+  const startOver = document.getElementById('startOver');
+  const overlay = document.getElementById('overlay');
+  const startBtn = document.getElementById('startBtn');
+  const winLine = document.getElementById('winLine');
+  const toast = document.getElementById('toast');
+
+  const PLAYER = 'O';
+  const COMPUTER = 'X';
+  const LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  let board = Array(9).fill(null);
+  let gameOver = false;
+
+  function showToast(text, ms=1200){
+    toast.textContent = text;
+    toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'), ms);
+  }
+
+  function render(){
+    cells.forEach((c,i)=>{
+      const v = board[i];
+      c.innerHTML = v ? `<span class="piece ${v.toLowerCase()}">${v}</span>` : '';
+      c.classList.toggle('disabled', gameOver || v);
+    });
+  }
+
+  function checkWinner(b=board){
+    for(const [a,b1,c] of LINES){
+      if(b[a] && b[a]===b[b1] && b[a]===b[c]) return {mark:b[a], line:[a,b1,c]};
+    }
+    if(b.every(Boolean)) return {mark:'draw', line:null};
+    return null;
+  }
+
+  function coordsForIndex(i){
+    // return center x,y in SVG (0..100)
+    const row = Math.floor(i/3), col = i%3;
+    const cellSize = 100/3;
+    const x = col*cellSize + cellSize/2;
+    const y = row*cellSize + cellSize/2;
+    return {x,y};
+  }
+
+  function drawWinLine(triple){
+    const [a, , c] = triple;
+    const p1 = coordsForIndex(a);
+    const p2 = coordsForIndex(c);
+    winLine.classList.remove('show');
+    // set initial tiny line to animate dash
+    winLine.setAttribute('x1', p1.x);
+    winLine.setAttribute('y1', p1.y);
+    winLine.setAttribute('x2', p2.x);
+    winLine.setAttribute('y2', p2.y);
+    // trigger reflow to restart animation
+    void winLine.offsetWidth;
+    winLine.classList.add('show');
+  }
+  function clearWinLine(){
+    winLine.classList.remove('show');
+    winLine.setAttribute('x1', 0);
+    winLine.setAttribute('y1', 0);
+    winLine.setAttribute('x2', 0);
+    winLine.setAttribute('y2', 0);
+  }
+
+  function emptyIndices(b){ return b.map((v,i)=>v?null:i).filter(i=>i!==null); }
+
+  // Minimax (unbeatable) with small heuristics to be fast for 3x3
+  function minimax(b, isMaximizing){
+    const res = checkWinner(b);
+    if(res){
+      if(res.mark===COMPUTER) return {score: 10};
+      if(res.mark===PLAYER) return {score: -10};
+      return {score: 0};
+    }
+    const avail = emptyIndices(b);
+    // slight preference: center > corners > edges
+    let bestMove = null;
+    if(isMaximizing){
+      let bestScore = -Infinity;
+      for(const i of avail){
+        b[i]=COMPUTER;
+        const {score} = minimax(b,false);
+        b[i]=null;
+        const placementBonus = [4].includes(i)?0.3:([0,2,6,8].includes(i)?0.1:0);
+        const total = score + placementBonus;
+        if(total>bestScore){ bestScore=total; bestMove=i; }
+      }
+      return {score: bestScore, move: bestMove};
+    }else{
+      let bestScore = Infinity;
+      for(const i of avail){
+        b[i]=PLAYER;
+        const {score} = minimax(b,true);
+        b[i]=null;
+        const placementPenalty = [4].includes(i)?-0.3:([0,2,6,8].includes(i)?-0.1:0);
+        const total = score + placementPenalty;
+        if(total<bestScore){ bestScore=total; bestMove=i; }
+      }
+      return {score: bestScore, move: bestMove};
+    }
+  }
+
+  function computerTurn(){
+    if(gameOver) return;
+    const {move} = minimax([...board], true);
+    if(move==null) return;
+    board[move]=COMPUTER;
+    finalizeTurn();
+  }
+
+  function finalizeTurn(){
+    render();
+    const result = checkWinner(board);
+    if(result){
+      gameOver = true;
+      if(result.mark==='draw'){
+        showToast('Draw!');
+      }else{
+        drawWinLine(result.line);
+        showToast(result.mark===PLAYER ? 'You win!' : 'Computer wins!');
+      }
+      cells.forEach(c=>c.classList.add('disabled'));
+    }
+  }
+
+  function onCellClick(e){
+    const idx = +e.currentTarget.dataset.i;
+    if(board[idx] || gameOver) return;
+    board[idx]=PLAYER;
+    finalizeTurn();
+    if(!gameOver) setTimeout(computerTurn, 260);
+  }
+
+  function resetBoard(fresh=false){
+    board = Array(9).fill(null);
+    gameOver = false;
+    clearWinLine();
+    render();
+    cells.forEach(c=>c.classList.remove('disabled'));
+    if(fresh){
+      // Optionally let computer start 30% times for variety
+      if(Math.random()<0.0){ setTimeout(computerTurn, 320); }
+    }
+  }
+
+  // Events
+  cells.forEach(c=>c.addEventListener('click', onCellClick));
+  restart.addEventListener('click', ()=>resetBoard(true));
+  startOver.addEventListener('click', ()=>resetBoard(true));
+  startBtn.addEventListener('click', ()=>{
+    overlay.style.display='none';
+    resetBoard(true);
+  });
+
+  // Accessible keyboard support
+  grid.addEventListener('keydown', (e)=>{
+    const focused = document.activeElement;
+    if(!focused.classList.contains('cell')) return;
+    const i = +focused.dataset.i;
+    const row = Math.floor(i/3), col=i%3;
+    let target=i;
+    if(e.key==='ArrowRight') target = (row*3 + ((col+1)%3));
+    if(e.key==='ArrowLeft')  target = (row*3 + ((col+2)%3));
+    if(e.key==='ArrowDown')  target = (((row+1)%3)*3 + col);
+    if(e.key==='ArrowUp')    target = (((row+2)%3)*3 + col);
+    if(target!==i){ cells[target].focus(); e.preventDefault(); }
+    if(e.key==='Enter' || e.key===' '){ focused.click(); e.preventDefault(); }
+  });
+
+  // Initialize (show overlay by default)
+  render();
+})();
+</script>
+</body>
+</html>
+
+
+
